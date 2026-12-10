@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>工大的一生 · 网页游戏可玩骨架 0.2.0 · 九关版</title>
+<style>
+  :root{
+    --blue:#1a5fb4;        /* 探索蓝 */
+    --blue2:#3584e4;       /* 展望蓝 */
+    --gold:#e5a50a;
+    --cyan:#2ec4b6;        /* 战略章色 */
+    --ink:#0b1a2e;
+    --paper:#f7f9fc;
+    --glass:rgba(255,255,255,.10);
+    --line:rgba(255,255,255,.22);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    background:radial-gradient(1200px 800px at 50% -10%,#1c3a6b 0%,var(--ink) 60%,#050c17 100%);
+    color:#fff;overflow:hidden;user-select:none;
+  }
+  /* 柔化风格化鼠标 */
+  body{cursor:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28"><circle cx="14" cy="14" r="9" fill="rgba(53,132,228,.25)" stroke="%233584e4" stroke-width="2"/><circle cx="14" cy="14" r="2.5" fill="%23fff"/></svg>') 14 14,auto}
+  #app{position:relative;width:100vw;height:100vh;overflow:hidden}
+  .scene{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px 40px;animation:fade .6s ease;overflow:auto}
+  .scene.on{display:flex}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  .hint{position:absolute;bottom:32px;font-size:13px;letter-spacing:2px;color:rgba(255,255,255,.45)}
+  .tag{position:absolute;top:26px;left:32px;font-size:12px;letter-spacing:3px;color:rgba(255,255,255,.4)}
+
+  /* 封面 / 完全体剪影 */
+  .avatar{
+    width:180px;height:250px;border-radius:90px 90px 40px 40px;
+    background:linear-gradient(160deg,#cbd7f5,#8fb2ea 45%,#5b7fd0);
+    box-shadow:0 0 60px rgba(53,132,228,.45),inset 0 -20px 40px rgba(20,40,90,.35);
+    position:relative;margin-bottom:26px;
+  }
+  .avatar::before{content:"";position:absolute;top:34px;left:50%;transform:translateX(-50%);width:96px;height:110px;border-radius:50%;background:linear-gradient(#f3e6ff,#d9c7f5)}
+  .avatar::after{content:"✦";position:absolute;top:120px;left:50%;transform:translateX(-50%);font-size:26px;color:var(--gold);text-shadow:0 0 12px var(--gold)}
+  .title{font-size:44px;font-weight:800;letter-spacing:10px;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+  .subtitle{margin-top:12px;font-size:15px;letter-spacing:4px;color:rgba(255,255,255,.7)}
+  .pulse{animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+  /* 通用按钮 */
+  .btn{
+    background:var(--glass);border:1px solid var(--line);color:#fff;
+    padding:14px 34px;border-radius:40px;font-size:16px;letter-spacing:2px;cursor:pointer;
+    backdrop-filter:blur(8px);transition:.25s;margin:7px;
+  }
+  .btn:hover{background:rgba(53,132,228,.35);border-color:var(--blue2);transform:translateY(-2px)}
+  .btn.primary{background:linear-gradient(135deg,var(--blue),var(--blue2));border-color:transparent;font-weight:700}
+
+  /* 选关分组 */
+  .group{width:100%;max-width:1080px;margin-top:14px}
+  .group-title{font-size:13px;letter-spacing:4px;color:var(--gold);margin:6px 0 10px;display:flex;align-items:center;gap:12px}
+  .group-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(229,165,10,.5),transparent)}
+  .group.strategy .group-title{color:var(--cyan)}
+  .group.strategy .group-title::after{background:linear-gradient(90deg,rgba(46,196,182,.5),transparent)}
+  .cards{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .card{
+    width:150px;height:176px;border-radius:16px;padding:14px 12px;cursor:pointer;
+    background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04));
+    border:1px solid var(--line);position:relative;transition:.3s;overflow:hidden;
+    display:flex;flex-direction:column;
+  }
+  .card.strategy{background:linear-gradient(160deg,rgba(46,196,182,.16),rgba(255,255,255,.03))}
+  .card:hover:not(.locked){transform:translateY(-8px);border-color:var(--blue2);box-shadow:0 12px 40px rgba(53,132,228,.35)}
+  .card.locked{opacity:.32;cursor:not-allowed;filter:grayscale(.7)}
+  .card .yr{font-size:22px;font-weight:800;color:var(--gold)}
+  .card.strategy .yr{color:var(--cyan)}
+  .card .sn{margin-top:4px;font-size:14px;font-weight:700}
+  .card .th{margin-top:3px;font-size:11px;color:rgba(255,255,255,.6);line-height:1.4}
+  .card .ico{margin-top:auto;font-size:34px;text-align:center}
+  .card .lockmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;text-align:center;padding:14px;background:rgba(5,12,23,.55)}
+
+  /* 幕内 */
+  .act-head{text-align:center;margin-bottom:14px}
+  .act-head .yr{font-size:14px;letter-spacing:6px;color:var(--gold)}
+  .act-head .yr.strategy{color:var(--cyan)}
+  .act-head h2{font-size:28px;margin-top:6px;letter-spacing:3px}
+  .theory{
+    max-width:680px;text-align:center;font-size:13px;line-height:1.8;color:rgba(255,255,255,.72);
+    background:rgba(255,255,255,.06);border-left:3px solid var(--blue2);padding:11px 18px;border-radius:0 10px 10px 0;margin-bottom:14px;
+  }
+  .theory.strategy{border-left-color:var(--cyan)}
+  .stage{
+    width:min(780px,92vw);min-height:180px;border:1px dashed var(--line);border-radius:18px;
+    background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;gap:22px;flex-wrap:wrap;padding:22px;
+  }
+  .obj{
+    width:96px;height:96px;border-radius:16px;background:rgba(255,255,255,.08);
+    border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;transition:.25s;font-size:36px;
+  }
+  .obj:hover:not(.done){transform:scale(1.08);border-color:var(--gold);box-shadow:0 0 24px rgba(229,165,10,.35)}
+  .obj.done{opacity:.4;cursor:default}
+  .obj small{font-size:11px;margin-top:6px;color:rgba(255,255,255,.6)}
+  .narr{margin-top:16px;font-size:15px;min-height:24px;color:#dce8ff;text-align:center;max-width:680px;line-height:1.7}
+
+  /* 成就弹出 */
+  #toast{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);
+    background:linear-gradient(135deg,#0d2340,#123a6e);border:2px solid var(--gold);
+    border-radius:20px;padding:28px 44px;text-align:center;opacity:0;pointer-events:none;transition:.45s;
+    box-shadow:0 0 60px rgba(229,165,10,.4);z-index:20;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  #toast .cap{font-size:12px;letter-spacing:4px;color:var(--gold)}
+  #toast .big{font-size:38px;font-weight:800;margin-top:8px;letter-spacing:5px}
+
+  /* 通关 */
+  .wall-label{font-size:11px;letter-spacing:3px;color:rgba(255,255,255,.5);margin:12px 0 2px}
+  .wall{display:flex;gap:10px;margin:6px 0;flex-wrap:wrap;justify-content:center}
+  .badge{
+    min-width:64px;height:64px;padding:0 12px;border-radius:32px;display:flex;align-items:center;justify-content:center;
+    font-size:18px;font-weight:800;border:2px solid var(--line);background:rgba(255,255,255,.06);color:rgba(255,255,255,.5);
+  }
+  .badge.got{border-color:var(--gold);color:var(--gold);box-shadow:0 0 20px rgba(229,165,10,.35)}
+  .badge.strategy.got{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 20px rgba(46,196,182,.35)}
+  .badge.grand{min-width:190px;height:70px;font-size:18px;letter-spacing:3px}
+  .badge.grand.got{border-color:var(--gold);color:#fff;background:linear-gradient(135deg,#8a5a00,#b8860b);box-shadow:0 0 40px rgba(229,165,10,.6)}
+  .speech{
+    max-width:760px;font-size:16px;line-height:2;text-align:center;color:#eaf2ff;
+    background:rgba(255,255,255,.05);border-radius:16px;padding:18px 28px;margin-top:10px;
+  }
+  .speech b{color:var(--gold)}
+  .credit{font-size:11px;color:rgba(255,255,255,.45);margin-top:12px;letter-spacing:1px;text-align:center;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- S0 封面 -->
+  <section class="scene on" id="s0">
+    <div class="tag">可玩骨架 · 0.2.0 · 九关版 · 占位美术</div>
+    <div class="avatar pulse"></div>
+    <div class="title">工大的一生</div>
+    <div class="subtitle">校魂少女 · 九幕穿行 · 1985—2026</div>
+    <div class="hint pulse">点击任意位置开始</div>
+  </section>
+
+  <!-- S1 主菜单 -->
+  <section class="scene" id="s1">
+    <div class="avatar" style="width:120px;height:170px"></div>
+    <h2 style="font-size:28px;letter-spacing:4px;margin-bottom:10px">欢迎回来，工大人</h2>
+    <div>
+      <button class="btn primary" onclick="go('s3')">选 关 卡</button>
+      <button class="btn" onclick="go('s2')">形象介绍</button>
+      <button class="btn" onclick="alert('创作者介绍：本作为《工大的一生》教学实践作品。')">创作者介绍</button>
+    </div>
+  </section>
+
+  <!-- S2 形象介绍 -->
+  <section class="scene" id="s2">
+    <div class="tag">S2 · 形象介绍</div>
+    <div class="avatar" style="width:130px;height:185px"></div>
+    <h2 style="font-size:26px;margin:10px 0;letter-spacing:2px">我是谁</h2>
+    <p style="max-width:600px;text-align:center;line-height:2;color:#dce8ff">
+      我是这所学校的"校魂"。四十余年里，我化作不同年代的青年——<br>
+      从一间教室，到车间、车库、5G 基站、AI 产线、芯片车间、秀场。<br>
+      认识我，就是认识这所学校跟着国家大战略走过的路。
+    </p>
+    <button class="btn primary" style="margin-top:18px" onclick="go('s3')">继续 →</button>
+  </section>
+
+  <!-- S3 选关 -->
+  <section class="scene" id="s3">
+    <div class="tag">S3 · 选关（递进解锁）</div>
+    <h2 style="font-size:24px;letter-spacing:4px">选择你要走进的年代</h2>
+    <div class="group" id="groupMotto">
+      <div class="group-title">校魂四幕 · 校训金印</div>
+      <div class="cards" id="levelCardsMotto"></div>
+    </div>
+    <div class="group strategy" id="groupStrategy">
+      <div class="group-title">战略五章 · 2014 年后</div>
+      <div class="cards" id="levelCardsStrategy"></div>
+    </div>
+    <button class="btn" style="margin-top:16px" onclick="go('s1')">返回菜单</button>
+  </section>
+
+  <!-- S4 幕内 -->
+  <section class="scene" id="s4">
+    <div class="tag" id="actTag">S4 · 正片</div>
+    <div class="act-head">
+      <div class="yr" id="actYear"></div>
+      <h2 id="actName"></h2>
+    </div>
+    <div class="theory" id="actTheory"></div>
+    <div class="stage" id="actStage"></div>
+    <div class="narr" id="actNarr">点击场景中的物件，陪她走过这一段。</div>
+  </section>
+
+  <!-- S5 通关 -->
+  <section class="scene" id="s5">
+    <div class="tag">S5 · 通关</div>
+    <div class="avatar" style="width:100px;height:140px"></div>
+    <h2 style="font-size:22px;letter-spacing:3px;margin:4px 0">她化回了校魂</h2>
+    <div class="wall-label">校训四字金印</div>
+    <div class="wall" id="achWallMotto"></div>
+    <div class="wall-label">战略五章</div>
+    <div class="wall" id="achWallStrategy"></div>
+    <div class="wall" id="achWallGrand" style="margin-top:8px"></div>
+    <div class="speech" id="finalSpeech"></div>
+    <div>
+      <button class="btn primary" style="margin-top:14px" onclick="resetGame()">重 玩</button>
+      <button class="btn" style="margin-top:14px" onclick="go('s3')">再选一关</button>
+    </div>
+    <div class="credit">通关大成就 · 强国有我 ｜ 数据来源：二十大报告、庆祝共青团成立100周年大会讲话、学校官网与国务院公报（详见策划案 4.0.2 第十节）</div>
+  </section>
+
+  <!-- 成就弹层 -->
+  <div id="toast"><div class="cap">成就达成</div><div class="big" id="toastName"></div></div>
+</div>
+
+<script>
+/* ===== 数据：取自策划案 4.0.2 第二/五/十一节，九关 =====
+   每关三段式：theory(国家大方向) → 明线人事(学校动作) → objs(化身行动) */
+const ACTS = [
+  // —— 校魂四幕 ——
+  {
+    id:0, group:'motto', year:'春 · 1985', name:'立校 · 教育', ico:'📖',
+    theory:'国家：振兴上海工业急需工程技术人才。学校：1985 立校，江泽民寄语"上海工业的台柱"、方毅题写校名。',
+    objs:[
+      {ico:'📖', label:'旧书', done:'她接过旧书——白手起家的那股劲，从这本书开始。'},
+      {ico:'🎖️', label:'校魂印记', done:'建校者替她别上"校魂印记"——从此，她是工大人。'}
+    ],
+    ach:'勤', achFull:'勤奋 金印'
+  },
+  {
+    id:1, group:'motto', year:'夏 · 2003', name:'并入技校 · 人才', ico:'🔧',
+    theory:'国家：培养高素质技能人才。学校：上海市高级技工学校（1951 建）2003 年整体划入，技艺传承。',
+    objs:[
+      {ico:'📏', label:'卡尺', done:'老师傅拧动卡尺，演示什么叫分毫不差。'},
+      {ico:'🔧', label:'扳手', done:'她接过扳手——手艺，就这样手把手传下来。'}
+    ],
+    ach:'求', achFull:'求是 金印'
+  },
+  {
+    id:2, group:'motto', year:'秋 · 2014', name:'锐狮车队 · 科技', ico:'🏎️',
+    theory:'二十大：教育、科技、人才是全面建设社会主义现代化国家的基础性、战略性支撑。学校：RISE 锐狮车队 2014 年成立。',
+    objs:[
+      {ico:'📋', label:'图纸', done:'翻开图纸，密密麻麻的参数——从"学别人造"到"自己造"。'},
+      {ico:'🛞', label:'车轮', done:'车轮转动，测试成功！创新攻坚，熬的夜有了回响。'},
+      {ico:'🥽', label:'护目镜', done:'她戴上护目镜走过车间——团队成员与她并肩（配角出镜位）。'}
+    ],
+    ach:'创', achFull:'创新 金印'
+  },
+  // —— 战略五章（2014 后新增）——
+  {
+    id:3, group:'strategy', year:'章一 · 2015', name:'中国制造2025 · 智造', ico:'🦾',
+    theory:'国家：国务院印发《中国制造2025》——制造业是立国之本、兴国之器、强国之基。学校：机械电子工程专业以制造强国为背景、设机器人方向。',
+    objs:[
+      {ico:'🦾', label:'机械臂', done:'机械臂抓取演示——第一次发现，手上的技能就是国家战略。'},
+      {ico:'📐', label:'产线图纸', done:'她对照《中国制造2025》蓝图——从造一辆车，到造强国的装备。'}
+    ],
+    ach:'智造', achFull:'战略章 · 智造'
+  },
+  {
+    id:4, group:'strategy', year:'章二 · 2018', name:'新工科 · 新工', ico:'🤖',
+    theory:'国家：教育部首批 612 项"新工科"项目——应对新一轮科技革命与产业变革的战略行动。学校：3 项首批新工科项目、组建 AI 试验班、共建 5G+AI 实验室。',
+    objs:[
+      {ico:'🪪', label:'AI 试验班', done:'她戴上试验班胸牌——把校训四字装进新工科实验台。'},
+      {ico:'⚗️', label:'实验台', done:'智能灌装系统运转——跨界的课堂，培养跨界的人。'}
+    ],
+    ach:'新工', achFull:'战略章 · 新工'
+  },
+  {
+    id:5, group:'strategy', year:'章三 · 2019', name:'长三角一体化 · 协同', ico:'📶',
+    theory:'国家：长三角一体化上升为国家战略，"紧扣一体化和高质量两个关键"。学校：全国首个 5G 深度覆盖高校，发起长三角高水平特色地方高校创新联盟。',
+    objs:[
+      {ico:'📶', label:'5G 信号塔', done:'校园信号全覆盖亮起——她第一次"链接"到更大的世界。'},
+      {ico:'🤝', label:'联盟纪念章', done:'三校代表点亮启动球——把学校办到国家需要的地方去。'}
+    ],
+    ach:'协同', achFull:'战略章 · 协同'
+  },
+  {
+    id:6, group:'strategy', year:'章四 · 2022', name:'科教兴国 · 攻坚', ico:'🧠',
+    theory:'二十大：教育、科技、人才是基础性、战略性支撑；坚持创新在我国现代化建设全局中的核心地位。学校：牵头科技部科技创新2030"新一代AI"重大项目。',
+    objs:[
+      {ico:'🧠', label:'AI 模型芯片', done:'工业知识图谱点亮——强国有我，从口号变成代码与模型。'},
+      {ico:'🏭', label:'产线示范屏', done:'上飞、上汽通用应用场景亮起——科技自立自强落在真实产线。'}
+    ],
+    ach:'攻坚', achFull:'战略章 · 攻坚'
+  },
+  {
+    id:7, group:'strategy', year:'章五 · 2025', name:'教育强国 · 新质', ico:'🔬',
+    theory:'国家：《教育强国建设规划纲要（2024—2035年）》印发；发展新质生产力是高质量发展的内在要求。学校：微电子封装现代产业学院揭牌、获批 G60 长三角现代产业学院。',
+    objs:[
+      {ico:'🔬', label:'封装样品', done:'芯片剖面点亮——她走进集成电路产线，成为新质生产力的一环。'},
+      {ico:'🏫', label:'产业学院', done:'"2.5+0.5+1"产教融合——把课堂搬进国家最需要的产线。'}
+    ],
+    ach:'新质', achFull:'战略章 · 新质'
+  },
+  // —— 收束 ——
+  {
+    id:8, group:'motto', year:'冬 · 2026', name:'三位一体 · 科教人合流', ico:'🛸',
+    theory:'二十大科教人统筹 + 共青团百年"历史接力赛"。学校：三剑客低空创业、毕业大秀进时装周、毕业生获"C919 大飞机奋斗者"。',
+    objs:[
+      {ico:'🛸', label:'无人机', done:'无人机起飞——一个上天，把所学变成现实。'},
+      {ico:'💌', label:'邀请函', done:'大秀灯光亮起——一个上台，工程×管理×设计在此合流。'},
+      {ico:'🎖️', label:'新校标', done:'她胸前印记更新为 2025 新校标——守正创新，身份不变。'}
+    ],
+    ach:'献', achFull:'奉献 金印'
+  }
+];
+
+const FINAL_SPEECH = '我走过四十余年，从一间教室，到实验室、车间、车库、5G 基站、AI 产线、芯片车间、秀场。你们问我什么叫接住时代？——<b>青年强，则国家强</b>。实现中国梦是一场历史接力赛，当代青年要在实现民族复兴的赛道上奋勇争先。现在，接力棒交到你手里了。';
+const LOCKED_SPEECH = '集齐九枚成就（校训四字 + 战略五章），解锁完全体的这段话。';
+
+/* ===== 状态 ===== */
+const LAST = ACTS.length - 1; // 8
+let unlocked = parseInt(localStorage.getItem('gdy_unlocked')||'0',10); // 已解锁到第几关(索引)
+let achieved = JSON.parse(localStorage.getItem('gdy_achieved')||'[]');   // 已获得成就
+
+function save(){localStorage.setItem('gdy_unlocked',unlocked);localStorage.setItem('gdy_achieved',JSON.stringify(achieved));}
+
+/* ===== 场景切换 ===== */
+function go(id){
+  document.querySelectorAll('.scene').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  if(id==='s3') renderLevels();
+  if(id==='s5') renderWall();
+}
+document.getElementById('s0').addEventListener('click',()=>go('s1'));
+
+/* ===== S3 关卡卡（分两组） ===== */
+function renderLevels(){
+  ['motto','strategy'].forEach(g=>{
+    const box=document.getElementById(g==='motto'?'levelCardsMotto':'levelCardsStrategy');
+    box.innerHTML='';
+    ACTS.filter(a=>a.group===g).forEach(a=>{
+      const locked = a.id>unlocked;
+      const d=document.createElement('div');
+      d.className='card'+(g==='strategy'?' strategy':'')+(locked?' locked':'');
+      d.innerHTML=`<div class="yr">${a.year.split(' · ')[1]}</div>
+        <div class="sn">${a.year.split(' · ')[0]}</div>
+        <div class="th">${a.name}</div>
+        <div class="ico">${a.ico}</div>
+        ${locked?`<div class="lockmsg">🔒 通关上一关解锁</div>`:''}`;
+      if(!locked) d.onclick=()=>startAct(a.id);
+      box.appendChild(d);
+    });
+  });
+}
+
+/* ===== S4 幕内 ===== */
+function startAct(id){
+  curAct=id;const a=ACTS[id];const isStrat=a.group==='strategy';
+  const yrEl=document.getElementById('actYear');
+  yrEl.textContent=a.year + (isStrat?'　｜　战略五章':'');
+  yrEl.className='yr'+(isStrat?' strategy':'');
+  document.getElementById('actName').textContent=a.name;
+  const th=document.getElementById('actTheory');
+  th.textContent=a.theory.trim();
+  th.className='theory'+(isStrat?' strategy':'');
+  document.getElementById('actNarr').textContent='点击场景中的物件，陪她走过这一段。';
+  const stage=document.getElementById('actStage');stage.innerHTML='';
+  a.objs.forEach((o,i)=>{
+    const el=document.createElement('div');el.className='obj';el.id='obj'+i;
+    el.innerHTML=`${o.ico}<small>${o.label}</small>`;
+    el.onclick=()=>pickObj(i);
+    stage.appendChild(el);
+  });
+  stage.dataset.picked='0';
+  go('s4');
+}
+let curAct = 0;
+function pickObj(i){
+  const a=ACTS[curAct];const el=document.getElementById('obj'+i);
+  if(el.classList.contains('done'))return;
+  el.classList.add('done');
+  document.getElementById('actNarr').textContent=a.objs[i].done;
+  const stage=document.getElementById('actStage');
+  const n=parseInt(stage.dataset.picked,10)+1;stage.dataset.picked=n;
+  if(n===a.objs.length) setTimeout(finishAct,900);
+}
+function finishAct(){
+  const a=ACTS[curAct];
+  if(!achieved.includes(a.ach)) achieved.push(a.ach);
+  if(curAct>=unlocked && unlocked<LAST) unlocked=curAct+1;
+  save();
+  showToast(a.achFull);
+  setTimeout(()=>{
+    if(curAct===LAST){ go('s5'); }
+    else { go('s3'); }
+  },1600);
+}
+
+/* ===== 成就弹层 ===== */
+function showToast(name){
+  document.getElementById('toastName').textContent=name;
+  const t=document.getElementById('toast');t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),1400);
+}
+
+/* ===== S5 成就墙（4 + 5 + 1） ===== */
+function renderWall(){
+  const motto=['勤','求','创','献'];
+  const strategy=['智造','新工','协同','攻坚','新质'];
+  let h1='',h2='';
+  motto.forEach(c=>{h1+=`<div class="badge ${achieved.includes(c)?'got':''}">${c}</div>`;});
+  strategy.forEach(c=>{h2+=`<div class="badge strategy ${achieved.includes(c)?'got':''}">${c}</div>`;});
+  const all=motto.concat(strategy).every(c=>achieved.includes(c));
+  document.getElementById('achWallMotto').innerHTML=h1;
+  document.getElementById('achWallStrategy').innerHTML=h2;
+  document.getElementById('achWallGrand').innerHTML=`<div class="badge grand ${all?'got':''}">强国有我</div>`;
+  document.getElementById('finalSpeech').innerHTML=all?FINAL_SPEECH:LOCKED_SPEECH;
+}
+
+/* ===== 重玩 ====== */
+function resetGame(){
+  unlocked=0;achieved=[];save();go('s1');
+}
+</script>
+</body>
+</html>
