@@ -27,3 +27,4 @@
 
 - plan-4.0.4.html — 修改方案大纲 4.0.4：接续 plan 系列、改为一屏一页翻页版（8 页：封面/总览/九幕对照/理论引子/团队七人/谢幕/事实核查/结尾升华），滚轮或方向键翻页
 - plan-4.0.5.html — 修改方案大纲 4.0.5：沿用 4.0.4 一屏一页翻页版，修正张洋所在学院为化学化工学院
+- `1.5.2.html` - campus white-model task brief (title + blue accents, body identical to 1.5.0)
